@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ESOGÜ Hazırlık Not Hesaplayıcı</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+body{margin:0}
+/* Layout: tek sütun form kartları + altta yapışkan sonuç çubuğu; renkler panodaki tablo (mavi/sarı) */
+:root{
+  --bg:#f3f6f9; --surface:#ffffff; --fg:#14212e; --muted:#5b6b7a; --line:#d8e1ea;
+  --accent:#1f7fbf; --accent-soft:#dcecf7; --sand:#f7ecc6;
+  --good:#1f8a4c; --warn:#b7791f; --bad:#c2413b;
+  --display:"Schibsted Grotesk",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1720; --surface:#17222e; --fg:#e7eef5; --muted:#93a4b5; --line:#2a3949;
+  --accent:#4fa8e0; --accent-soft:#1b3347; --sand:#3a331c;
+  --good:#45c27a; --warn:#e0a84a; --bad:#ef6b64; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1720; --surface:#17222e; --fg:#e7eef5; --muted:#93a4b5; --line:#2a3949;
+  --accent:#4fa8e0; --accent-soft:#1b3347; --sand:#3a331c;
+  --good:#45c27a; --warn:#e0a84a; --bad:#ef6b64; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--display);font-size:15px;line-height:1.45}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 140px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.6rem;font-weight:800;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:4px 0 0}
+.levels{display:flex;gap:8px}
+.levels button{flex:1;font:600 15px var(--display);padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.levels button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.rule{font-size:13px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.rule b{color:var(--fg)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+section header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 14px;background:var(--sand)}
+section header h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:0;font-weight:800}
+section header span{font:700 13px var(--mono);color:var(--muted)}
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:12px 14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+input{font:600 16px var(--mono);width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font-variant-numeric:tabular-nums}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+input.bad{border-color:var(--bad)}
+.note{font-size:12px;color:var(--muted);padding:0 14px 12px;margin:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{font:600 14px var(--display);padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.need{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.need h3{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.need p{margin:0;font-size:14px}
+.need .v{font:700 15px var(--mono)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+.bar-in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.score{font:700 2.2rem var(--mono);font-variant-numeric:tabular-nums;line-height:1}
+.status{flex:1;min-width:0}
+.pill{display:inline-block;font-weight:800;font-size:13px;padding:3px 10px;border-radius:999px;color:#fff}
+.status small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.track{height:6px;background:var(--line);border-radius:3px;margin-top:8px;position:relative}
+.fill{height:100%;border-radius:3px;background:var(--accent);width:0}
+.tick{position:absolute;top:-3px;width:2px;height:12px;background:var(--fg)}
+.credit{border-top:1px dashed var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.credit p{margin:0;color:var(--muted)}
+.contact{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.addr{font:600 14px var(--mono);user-select:all;word-break:break-all}
+.contact button{font:600 13px var(--display);padding:5px 10px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.credit a{color:var(--accent);font-weight:600;text-decoration:none}
+.credit a:hover{text-decoration:underline}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .3s}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div>
+    <h1>Hazırlık Not Hesaplayıcı</h1>
+    <p class="sub">ESOGÜ YDYO · 2026–2027 Güz · Panodaki değerlendirme tablosuna göre</p>
+  </div>
+
+  <div class="levels" role="group" aria-label="Kur seç">
+    <button id="lv2" aria-pressed="true">Level 2</button>
+    <button id="lv3" aria-pressed="false">Level 3</button>
+  </div>
+  <div class="rule" id="rule"></div>
+
+  <section>
+    <header><h2>Quizler</h2><span>%30</span></header>
+    <div class="rows" id="q"></div>
+    <p class="note">4 genel + 4 writing + 1 speaking + pop quiz ortalaması (=1 genel quiz) → 10 not, her biri %3 sayıldı.</p>
+  </section>
+
+  <section>
+    <header><h2>Sunum &amp; Mini Talk</h2><span>%10</span></header>
+    <div class="rows" id="p"></div>
+  </section>
+
+  <section>
+    <header><h2>LMS · Ara Sınav · Final</h2><span>%60</span></header>
+    <div class="rows" id="e"></div>
+    <p class="note">Final'i boş bırakırsan, hedefler için finalden kaç alman gerektiğini aşağıda gösterir.</p>
+  </section>
+
+  <div class="need" id="need"></div>
+
+  <div class="actions">
+    <button id="clear">Hepsini temizle</button>
+    <button id="sample">Örnek notlarla doldur</button>
+  </div>
+
+  <footer class="credit">
+    <p>Bu ve bunun gibi yazılımlar için ulaşabilirsiniz:</p>
+    <div class="contact">
+      <span class="addr" id="mail">selimburakcaki@gmail.com</span>
+      <button id="copy">Kopyala</button>
+    </div>
+    <a href="https://instagram.com/selimburakcaki" target="_blank" rel="noopener">Instagram: @selimburakcaki</a>
+  </footer>
+</div>
+
+<div class="bar"><div class="bar-in">
+  <div class="score" id="score">–</div>
+  <div class="status">
+    <span class="pill" id="pill">–</span>
+    <small id="filled"></small>
+    <div class="track"><div class="fill" id="fill"></div><div class="tick" id="t1"></div><div class="tick" id="t2"></div></div>
+  </div>
+</div></div>
+
+<script>
+const F=[
+ {g:"q",id:"g1",l:"Genel Quiz 1",w:3},{g:"q",id:"g2",l:"Genel Quiz 2",w:3},{g:"q",id:"g3",l:"Genel Quiz 3",w:3},{g:"q",id:"g4",l:"Genel Quiz 4",w:3},
+ {g:"q",id:"w1",l:"Writing 1",w:3},{g:"q",id:"w2",l:"Writing 2",w:3},{g:"q",id:"w3",l:"Writing 3",w:3},{g:"q",id:"w4",l:"Writing 4",w:3},
+ {g:"q",id:"sp",l:"Speaking",w:3},
+ {g:"q",id:"pp1",l:"Pop Quiz 1",w:.75},{g:"q",id:"pp2",l:"Pop Quiz 2",w:.75},{g:"q",id:"pp3",l:"Pop Quiz 3",w:.75},{g:"q",id:"pp4",l:"Pop Quiz 4",w:.75},
+ {g:"p",id:"pr",l:"Sunum (%4)",w:4},{g:"p",id:"m1",l:"Mini Talk 1 (%2)",w:2},{g:"p",id:"m2",l:"Mini Talk 2 (%2)",w:2},{g:"p",id:"m3",l:"Mini Talk 3 (%2)",w:2},
+ {g:"e",id:"lms",l:"LMS (%5)",w:5},{g:"e",id:"mid",l:"Ara Sınav (%25)",w:25},{g:"e",id:"fin",l:"Final (%30)",w:30}
+];
+const SAMPLE={g1:78,g2:85,g3:72,g4:80,w1:70,w2:75,w3:82,w4:78,sp:85,pp1:90,pp2:60,pp3:80,pp4:75,pr:88,m1:80,m2:85,m3:90,lms:100,mid:76};
+let level=2;
+const $=id=>document.getElementById(id);
+F.forEach(f=>{$(f.g).insertAdjacentHTML("beforeend",`<label for="${f.id}">${f.l}<input id="${f.id}" inputmode="decimal" placeholder="0–100"></label>`)});
+
+function tiers(){return level===2
+ ?[{min:80,t:"Muafiyete girer",c:"--good"},{min:70,t:"Level 3'e geçer",c:"--warn"},{min:0,t:"Başarısız",c:"--bad"}]
+ :[{min:70,t:"Muafiyete girer",c:"--good"},{min:0,t:"Başarısız",c:"--bad"}]}
+function val(id){const s=$(id).value.trim().replace(",",".");if(s==="")return null;const n=Number(s);$(id).classList.toggle("bad",isNaN(n)||n<0||n>100);return isNaN(n)?null:Math.min(100,Math.max(0,n))}
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v);
+
+function calc(){
+  let sum=0,filledW=0;const vals={};
+  F.forEach(f=>{const v=val(f.id);vals[f.id]=v;if(v!==null){sum+=v*f.w/100;filledW+=f.w}});
+  const T=tiers();
+  $("rule").innerHTML=level===2
+   ?"Level 2: <b>80 ve üstü</b> muafiyet sınavına girme hakkı, <b>70 ve üstü</b> Level 3'e geçiş, 70 altı başarısız."
+   :"Level 3: <b>70 ve üstü</b> muafiyet sınavına girme hakkı, 70 altı başarısız.";
+  const s=Math.round(sum*100)/100;
+  $("score").textContent=filledW?s.toFixed(2):"–";
+  const tier=T.find(t=>s>=t.min);
+  $("pill").textContent=filledW?tier.t:"Not gir";
+  $("pill").style.background=filledW?`var(${tier.c})`:"var(--muted)";
+  $("filled").textContent=`${filledW.toFixed(0)}/100 puanlık kısım girildi`+(filledW<100&&filledW?" · boşlar 0 sayılır":"");
+  $("fill").style.width=Math.min(100,s)+"%";
+  $("t1").style.left=T[0].min+"%";
+  $("t2").hidden=T.length<3;if(T.length>=3)$("t2").style.left=T[1].min+"%";
+
+  // finalden gereken
+  const need=$("need");
+  if(vals.fin===null){
+    const others=sum, missing=100-filledW-30;
+    const lines=T.filter(t=>t.min>0).map(t=>{
+      const r=(t.min-others)/0.3;
+      let txt=r<=0?"Garanti, finale gerek yok":r>100?"Finalden 100 alsan da yetmiyor":`Finalden en az <span class="v">${Math.ceil(r*100)/100}</span>`;
+      return `<p><b>${t.t} (${t.min})</b>: ${txt}</p>`});
+    need.hidden=false;
+    need.innerHTML=`<h3>Finalden kaç almalıyım?</h3>${lines.join("")}`+(missing>0.01?`<p style="color:var(--muted);font-size:12px">Finalden başka ${missing.toFixed(1)} puanlık not boş, 0 sayıldı. Onları girince hedef düşer.</p>`:"");
+  } else need.hidden=true;
+  try{localStorage.setItem("esogu-not",JSON.stringify({level,v:Object.fromEntries(F.map(f=>[f.id,$(f.id).value]))}))}catch(e){}
+}
+function setLevel(l){level=l;$("lv2").setAttribute("aria-pressed",l===2);$("lv3").setAttribute("aria-pressed",l===3);calc()}
+$("lv2").onclick=()=>setLevel(2);$("lv3").onclick=()=>setLevel(3);
+document.addEventListener("input",calc);
+$("clear").onclick=()=>{F.forEach(f=>$(f.id).value="");calc()};
+$("sample").onclick=()=>{F.forEach(f=>$(f.id).value=SAMPLE[f.id]??"");calc()};
+$("copy").onclick=()=>{const t=$("mail").textContent;const done=()=>{$("copy").textContent="Kopyalandı";setTimeout(()=>$("copy").textContent="Kopyala",1500)};const sel=()=>{const r=document.createRange();r.selectNodeContents($("mail"));const s=getSelection();s.removeAllRanges();s.addRange(r)};try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}};
+let saved=null;try{saved=JSON.parse(localStorage.getItem("esogu-not"))}catch(e){}
+if(saved){level=saved.level||2;F.forEach(f=>$(f.id).value=saved.v?.[f.id]??"")}else F.forEach(f=>$(f.id).value=SAMPLE[f.id]??"");
+setLevel(level);
+</script>
+
+</body>
+</html>
