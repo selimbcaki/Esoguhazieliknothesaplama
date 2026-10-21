@@ -84,7 +84,7 @@ input.bad{border-color:var(--bad)}
   <section>
     <header><h2>Quizler</h2><span>%30</span></header>
     <div class="rows" id="q"></div>
-    <p class="note">4 genel + 4 writing + 1 speaking + pop quiz ortalaması (=1 genel quiz) → 10 not, her biri %3 sayıldı.</p>
+    <p class="note">4 genel + 4 writing + 1 speaking + pop quiz ortalaması (=1 genel quiz) → 10 not, her biri %3 sayıldı. Pop quizler 25 üzerinden girilir.</p>
   </section>
 
   <section>
@@ -129,24 +129,24 @@ const F=[
  {g:"q",id:"g1",l:"Genel Quiz 1",w:3},{g:"q",id:"g2",l:"Genel Quiz 2",w:3},{g:"q",id:"g3",l:"Genel Quiz 3",w:3},{g:"q",id:"g4",l:"Genel Quiz 4",w:3},
  {g:"q",id:"w1",l:"Writing 1",w:3},{g:"q",id:"w2",l:"Writing 2",w:3},{g:"q",id:"w3",l:"Writing 3",w:3},{g:"q",id:"w4",l:"Writing 4",w:3},
  {g:"q",id:"sp",l:"Speaking",w:3},
- {g:"q",id:"pp1",l:"Pop Quiz 1",w:.75},{g:"q",id:"pp2",l:"Pop Quiz 2",w:.75},{g:"q",id:"pp3",l:"Pop Quiz 3",w:.75},{g:"q",id:"pp4",l:"Pop Quiz 4",w:.75},
+ {g:"q",id:"pp1",l:"Pop Quiz 1 (/25)",w:.75,max:25},{g:"q",id:"pp2",l:"Pop Quiz 2 (/25)",w:.75,max:25},{g:"q",id:"pp3",l:"Pop Quiz 3 (/25)",w:.75,max:25},{g:"q",id:"pp4",l:"Pop Quiz 4 (/25)",w:.75,max:25},
  {g:"p",id:"pr",l:"Sunum (%4)",w:4},{g:"p",id:"m1",l:"Mini Talk 1 (%2)",w:2},{g:"p",id:"m2",l:"Mini Talk 2 (%2)",w:2},{g:"p",id:"m3",l:"Mini Talk 3 (%2)",w:2},
  {g:"e",id:"lms",l:"LMS (%5)",w:5},{g:"e",id:"mid",l:"Ara Sınav (%25)",w:25},{g:"e",id:"fin",l:"Final (%30)",w:30}
 ];
-const SAMPLE={g1:78,g2:85,g3:72,g4:80,w1:70,w2:75,w3:82,w4:78,sp:85,pp1:90,pp2:60,pp3:80,pp4:75,pr:88,m1:80,m2:85,m3:90,lms:100,mid:76};
+const SAMPLE={g1:78,g2:85,g3:72,g4:80,w1:70,w2:75,w3:82,w4:78,sp:85,pp1:22,pp2:15,pp3:20,pp4:19,pr:88,m1:80,m2:85,m3:90,lms:100,mid:76};
 let level=2;
 const $=id=>document.getElementById(id);
-F.forEach(f=>{$(f.g).insertAdjacentHTML("beforeend",`<label for="${f.id}">${f.l}<input id="${f.id}" inputmode="decimal" placeholder="0–100"></label>`)});
+F.forEach(f=>{$(f.g).insertAdjacentHTML("beforeend",`<label for="${f.id}">${f.l}<input id="${f.id}" inputmode="decimal" placeholder="0–${f.max||100}"></label>`)});
 
 function tiers(){return level===2
  ?[{min:80,t:"Muafiyete girer",c:"--good"},{min:70,t:"Level 3'e geçer",c:"--warn"},{min:0,t:"Başarısız",c:"--bad"}]
  :[{min:70,t:"Muafiyete girer",c:"--good"},{min:0,t:"Başarısız",c:"--bad"}]}
-function val(id){const s=$(id).value.trim().replace(",",".");if(s==="")return null;const n=Number(s);$(id).classList.toggle("bad",isNaN(n)||n<0||n>100);return isNaN(n)?null:Math.min(100,Math.max(0,n))}
+function val(f){const id=f.id,mx=f.max||100;const s=$(id).value.trim().replace(",",".");if(s==="")return null;const n=Number(s);$(id).classList.toggle("bad",isNaN(n)||n<0||n>mx);return isNaN(n)?null:Math.min(mx,Math.max(0,n))*100/mx}
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v);
 
 function calc(){
   let sum=0,filledW=0;const vals={};
-  F.forEach(f=>{const v=val(f.id);vals[f.id]=v;if(v!==null){sum+=v*f.w/100;filledW+=f.w}});
+  F.forEach(f=>{const v=val(f);vals[f.id]=v;if(v!==null){sum+=v*f.w/100;filledW+=f.w}});
   const T=tiers();
   $("rule").innerHTML=level===2
    ?"Level 2: <b>80 ve üstü</b> muafiyet sınavına girme hakkı, <b>70 ve üstü</b> Level 3'e geçiş, 70 altı başarısız."
@@ -172,7 +172,7 @@ function calc(){
     need.hidden=false;
     need.innerHTML=`<h3>Finalden kaç almalıyım?</h3>${lines.join("")}`+(missing>0.01?`<p style="color:var(--muted);font-size:12px">Finalden başka ${missing.toFixed(1)} puanlık not boş, 0 sayıldı. Onları girince hedef düşer.</p>`:"");
   } else need.hidden=true;
-  try{localStorage.setItem("esogu-not",JSON.stringify({level,v:Object.fromEntries(F.map(f=>[f.id,$(f.id).value]))}))}catch(e){}
+  try{localStorage.setItem("esogu-not2",JSON.stringify({level,v:Object.fromEntries(F.map(f=>[f.id,$(f.id).value]))}))}catch(e){}
 }
 function setLevel(l){level=l;$("lv2").setAttribute("aria-pressed",l===2);$("lv3").setAttribute("aria-pressed",l===3);calc()}
 $("lv2").onclick=()=>setLevel(2);$("lv3").onclick=()=>setLevel(3);
@@ -180,7 +180,7 @@ document.addEventListener("input",calc);
 $("clear").onclick=()=>{F.forEach(f=>$(f.id).value="");calc()};
 $("sample").onclick=()=>{F.forEach(f=>$(f.id).value=SAMPLE[f.id]??"");calc()};
 $("copy").onclick=()=>{const t=$("mail").textContent;const done=()=>{$("copy").textContent="Kopyalandı";setTimeout(()=>$("copy").textContent="Kopyala",1500)};const sel=()=>{const r=document.createRange();r.selectNodeContents($("mail"));const s=getSelection();s.removeAllRanges();s.addRange(r)};try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}};
-let saved=null;try{saved=JSON.parse(localStorage.getItem("esogu-not"))}catch(e){}
+let saved=null;try{saved=JSON.parse(localStorage.getItem("esogu-not2"))}catch(e){}
 if(saved){level=saved.level||2;F.forEach(f=>$(f.id).value=saved.v?.[f.id]??"")}else F.forEach(f=>$(f.id).value=SAMPLE[f.id]??"");
 setLevel(level);
 </script>
