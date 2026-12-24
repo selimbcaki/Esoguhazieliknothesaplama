@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
 body{margin:0}
+[hidden]{display:none!important}
 /* Layout: tek sütun form kartları + altta yapışkan sonuç çubuğu; renkler panodaki tablo (mavi/sarı) */
 :root{
   --bg:#f3f6f9; --surface:#ffffff; --fg:#14212e; --muted:#5b6b7a; --line:#d8e1ea;
@@ -76,6 +77,7 @@ input.bad{border-color:var(--bad)}
   </div>
 
   <div class="levels" role="group" aria-label="Kur seç">
+    <button id="lv1" aria-pressed="false">Level 1</button>
     <button id="lv2" aria-pressed="true">Level 2</button>
     <button id="lv3" aria-pressed="false">Level 3</button>
   </div>
@@ -84,7 +86,7 @@ input.bad{border-color:var(--bad)}
   <section>
     <header><h2>Quizler</h2><span>%30</span></header>
     <div class="rows" id="q"></div>
-    <p class="note">4 genel + 4 writing + 1 speaking + pop quiz ortalaması (=1 genel quiz) → 10 not, her biri %3 sayıldı. Pop quizler 25 üzerinden girilir.</p>
+    <p class="note" id="qnote"></p>
   </section>
 
   <section>
@@ -127,7 +129,7 @@ input.bad{border-color:var(--bad)}
 <script>
 const F=[
  {g:"q",id:"g1",l:"Genel Quiz 1",w:3},{g:"q",id:"g2",l:"Genel Quiz 2",w:3},{g:"q",id:"g3",l:"Genel Quiz 3",w:3},{g:"q",id:"g4",l:"Genel Quiz 4",w:3},
- {g:"q",id:"w1",l:"Writing 1",w:3},{g:"q",id:"w2",l:"Writing 2",w:3},{g:"q",id:"w3",l:"Writing 3",w:3},{g:"q",id:"w4",l:"Writing 4",w:3},
+ {g:"q",id:"w1",l:"Writing 1",w:3},{g:"q",id:"w2",l:"Writing 2",w:3},{g:"q",id:"w3",l:"Writing 3",w:3},{g:"q",id:"w4",l:"Writing 4",w:3,no1:true},
  {g:"q",id:"sp",l:"Speaking",w:3},
  {g:"q",id:"pp1",l:"Pop Quiz 1 (/25)",w:.75,max:25},{g:"q",id:"pp2",l:"Pop Quiz 2 (/25)",w:.75,max:25},{g:"q",id:"pp3",l:"Pop Quiz 3 (/25)",w:.75,max:25},{g:"q",id:"pp4",l:"Pop Quiz 4 (/25)",w:.75,max:25},
  {g:"p",id:"pr",l:"Sunum (%4)",w:4},{g:"p",id:"m1",l:"Mini Talk 1 (%2)",w:2},{g:"p",id:"m2",l:"Mini Talk 2 (%2)",w:2},{g:"p",id:"m3",l:"Mini Talk 3 (%2)",w:2},
@@ -136,9 +138,11 @@ const F=[
 const SAMPLE={g1:78,g2:85,g3:72,g4:80,w1:70,w2:75,w3:82,w4:78,sp:85,pp1:22,pp2:15,pp3:20,pp4:19,pr:88,m1:80,m2:85,m3:90,lms:100,mid:76};
 let level=2;
 const $=id=>document.getElementById(id);
+const on=f=>!(level===1&&f.no1);
+const W=f=>level===1&&f.g==="q"?(f.max?30/36:30/9):f.w;
 F.forEach(f=>{$(f.g).insertAdjacentHTML("beforeend",`<label for="${f.id}">${f.l}<input id="${f.id}" inputmode="decimal" placeholder="0–${f.max||100}"></label>`)});
 
-function tiers(){return level===2
+function tiers(){if(level===1)return [{min:70,t:"Level 2'ye geçer",c:"--good"},{min:0,t:"Başarısız",c:"--bad"}];return level===2
  ?[{min:80,t:"Muafiyete girer",c:"--good"},{min:70,t:"Level 3'e geçer",c:"--warn"},{min:0,t:"Başarısız",c:"--bad"}]
  :[{min:70,t:"Muafiyete girer",c:"--good"},{min:0,t:"Başarısız",c:"--bad"}]}
 function val(f){const id=f.id,mx=f.max||100;const s=$(id).value.trim().replace(",",".");if(s==="")return null;const n=Number(s);$(id).classList.toggle("bad",isNaN(n)||n<0||n>mx);return isNaN(n)?null:Math.min(mx,Math.max(0,n))*100/mx}
@@ -146,9 +150,12 @@ const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v);
 
 function calc(){
   let sum=0,filledW=0;const vals={};
-  F.forEach(f=>{const v=val(f);vals[f.id]=v;if(v!==null){sum+=v*f.w/100;filledW+=f.w}});
+  F.forEach(f=>{$(f.id).parentElement.hidden=!on(f);if(!on(f)){vals[f.id]=null;return}const v=val(f);vals[f.id]=v;if(v!==null){sum+=v*W(f)/100;filledW+=W(f)}});
+  $("qnote").textContent=level===1?"Level 1: 4 genel + 3 writing + 1 speaking + pop quiz ortalaması (=1 genel quiz) → 9 not, her biri %3.33 sayıldı (her pop %0.83). Pop quizler 25 üzerinden girilir.":"4 genel + 4 writing + 1 speaking + pop quiz ortalaması (=1 genel quiz) → 10 not, her biri %3 sayıldı. Pop quizler 25 üzerinden girilir.";
   const T=tiers();
-  $("rule").innerHTML=level===2
+  $("rule").innerHTML=level===1
+   ?"Level 1: <b>70 ve üstü</b> Level 2'ye geçiş, 70 altı başarısız. Quiz ağırlıkları Level 1 tablosuna göre (3 writing quiz)."
+   :level===2
    ?"Level 2: <b>80 ve üstü</b> muafiyet sınavına girme hakkı, <b>70 ve üstü</b> Level 3'e geçiş, 70 altı başarısız."
    :"Level 3: <b>70 ve üstü</b> muafiyet sınavına girme hakkı, 70 altı başarısız.";
   const s=Math.round(sum*100)/100;
@@ -174,8 +181,8 @@ function calc(){
   } else need.hidden=true;
   try{localStorage.setItem("esogu-not2",JSON.stringify({level,v:Object.fromEntries(F.map(f=>[f.id,$(f.id).value]))}))}catch(e){}
 }
-function setLevel(l){level=l;$("lv2").setAttribute("aria-pressed",l===2);$("lv3").setAttribute("aria-pressed",l===3);calc()}
-$("lv2").onclick=()=>setLevel(2);$("lv3").onclick=()=>setLevel(3);
+function setLevel(l){level=l;[1,2,3].forEach(n=>$("lv"+n).setAttribute("aria-pressed",l===n));calc()}
+$("lv1").onclick=()=>setLevel(1);$("lv2").onclick=()=>setLevel(2);$("lv3").onclick=()=>setLevel(3);
 document.addEventListener("input",calc);
 $("clear").onclick=()=>{F.forEach(f=>$(f.id).value="");calc()};
 $("sample").onclick=()=>{F.forEach(f=>$(f.id).value=SAMPLE[f.id]??"");calc()};
